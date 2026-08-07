@@ -1,0 +1,847 @@
+openapi: 3.0.3
+info:
+  title: EC Site API
+  description: ECサイト(商品・注文管理)のREST API仕様
+  version: 1.0.0
+servers:
+  - url: https://api.example.com/v1
+    description: Production
+  - url: https://staging-api.example.com/v1
+    description: Staging
+
+tags:
+  - name: Auth
+    description: 会員認証
+  - name: Users
+    description: 会員情報・住所
+  - name: Categories
+    description: カテゴリ
+  - name: Products
+    description: 商品
+  - name: Cart
+    description: カート
+  - name: Orders
+    description: 注文
+  - name: Reviews
+    description: レビュー
+  - name: Admin
+    description: 管理者機能
+
+paths:
+  # ---------- Auth ----------
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: 会員登録
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password, minLength: 8 }
+                name: { type: string }
+                phone_number: { type: string }
+      responses:
+        "201":
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: メールアドレスが既に登録済み
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: ログイン
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: ログイン成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string }
+                  token_type: { type: string, example: Bearer }
+                  expires_in: { type: integer, example: 3600 }
+                  user:
+                    $ref: "#/components/schemas/User"
+        "401":
+          description: 認証失敗
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: ログアウト
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: 成功
+
+  /auth/password-reset-request:
+    post:
+      tags: [Auth]
+      summary: パスワードリセットメール送信
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "202":
+          description: リセットメール送信受付
+
+  /auth/password-reset:
+    post:
+      tags: [Auth]
+      summary: パスワードリセット実行
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reset_token, new_password]
+              properties:
+                reset_token: { type: string }
+                new_password: { type: string, format: password, minLength: 8 }
+      responses:
+        "200":
+          description: リセット成功
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  # ---------- Users ----------
+  /users/me:
+    get:
+      tags: [Users]
+      summary: ログイン中の会員情報取得
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      tags: [Users]
+      summary: 会員情報更新
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                phone_number: { type: string }
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/me/addresses:
+    get:
+      tags: [Users]
+      summary: 配送先住所一覧取得
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Address"
+    post:
+      tags: [Users]
+      summary: 配送先住所登録
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressInput"
+      responses:
+        "201":
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+
+  /users/me/addresses/{addressId}:
+    parameters:
+      - $ref: "#/components/parameters/AddressId"
+    patch:
+      tags: [Users]
+      summary: 配送先住所更新
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressInput"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Address"
+    delete:
+      tags: [Users]
+      summary: 配送先住所削除
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: 削除成功
+
+  # ---------- Categories ----------
+  /categories:
+    get:
+      tags: [Categories]
+      summary: カテゴリ一覧取得
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  # ---------- Products ----------
+  /products:
+    get:
+      tags: [Products]
+      summary: 商品一覧取得(検索・絞り込み・並び替え)
+      parameters:
+        - name: keyword
+          in: query
+          schema: { type: string }
+        - name: category_id
+          in: query
+          schema: { type: string }
+        - name: min_price
+          in: query
+          schema: { type: integer }
+        - name: max_price
+          in: query
+          schema: { type: integer }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc, popularity]
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ProductSummary"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+
+  /products/{productId}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags: [Products]
+      summary: 商品詳細取得
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /products/{productId}/reviews:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags: [Reviews]
+      summary: 商品レビュー一覧取得
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Review"
+                  average_rating: { type: number, format: float }
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+    post:
+      tags: [Reviews]
+      summary: レビュー投稿(購入済み商品のみ)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        "201":
+          description: 投稿成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "403":
+          description: 購入履歴がないため投稿不可
+
+  # ---------- Cart ----------
+  /cart:
+    get:
+      tags: [Cart]
+      summary: カート内容取得
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+
+  /cart/items:
+    post:
+      tags: [Cart]
+      summary: カートに商品追加
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, quantity]
+              properties:
+                product_id: { type: string }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: 追加成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+
+  /cart/items/{cartItemId}:
+    parameters:
+      - name: cartItemId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Cart]
+      summary: カート内商品の数量変更
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cart"
+    delete:
+      tags: [Cart]
+      summary: カートから商品削除
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: 削除成功
+
+  # ---------- Orders ----------
+  /orders:
+    get:
+      tags: [Orders]
+      summary: 注文履歴一覧取得
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrderSummary"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+    post:
+      tags: [Orders]
+      summary: 注文確定(カートから注文作成)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address_id, payment_method]
+              properties:
+                address_id: { type: string }
+                payment_method:
+                  type: string
+                  enum: [credit_card]
+                payment_token:
+                  type: string
+                  description: 決済代行サービスから取得したトークン
+      responses:
+        "201":
+          description: 注文作成成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "402":
+          description: 決済失敗
+        "409":
+          description: 在庫不足
+
+  /orders/{orderId}:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      tags: [Orders]
+      summary: 注文詳細取得
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /orders/{orderId}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    post:
+      tags: [Orders]
+      summary: 注文キャンセル(発送前のみ)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: キャンセル成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "409":
+          description: 発送済みのためキャンセル不可
+
+  # ---------- Admin ----------
+  /admin/products:
+    post:
+      tags: [Admin]
+      summary: 商品登録
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: 登録成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetail"
+
+  /admin/products/{productId}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    patch:
+      tags: [Admin]
+      summary: 商品更新(在庫・価格・公開設定含む)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductDetail"
+    delete:
+      tags: [Admin]
+      summary: 商品削除
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204":
+          description: 削除成功
+
+  /admin/orders:
+    get:
+      tags: [Admin]
+      summary: 全注文一覧取得
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, paid, preparing, shipped, cancelled]
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/OrderSummary"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+
+  /admin/orders/{orderId}/status:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    patch:
+      tags: [Admin]
+      summary: 注文ステータス更新
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, paid, preparing, shipped, cancelled]
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: 会員一覧取得
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema: { type: string }
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema: { type: string }
+    AddressId:
+      name: addressId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: リクエスト不正
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: リソースが見つかりません
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        total_pages: { type: integer }
+
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        name: { type: string }
+        phone_number: { type: string }
+        role: { type: string, enum: [member, admin] }
+        created_at: { type: string, format: date-time }
+
+    Address:
+      type: object
+      properties:
+        id: { type: string }
+        postal_code: { type: string }
+        prefecture: { type: string }
+        city: { type: string }
+        line1: { type: string }
+        line2: { type: string, nullable: true }
+        recipient_name: { type: string }
+        is_default: { type: boolean }
+
+    AddressInput:
+      type: object
+      required: [postal_code, prefecture, city, line1, recipient_name]
+      properties:
+        postal_code: { type: string }
+        prefecture: { type: string }
+        city: { type: string }
+        line1: { type: string }
+        line2: { type: string }
+        recipient_name: { type: string }
+        is_default: { type: boolean, default: false }
+
+    Category:
+      type: object
+      properties:
+        id: { type: string }
+        parent_id: { type: string, nullable: true }
+        name: { type: string }
+        display_order: { type: integer }
+
+    ProductImage:
+      type: object
+      properties:
+        id: { type: string }
+        image_url: { type: string, format: uri }
+        display_order: { type: integer }
+
+    ProductSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        price: { type: integer }
+        thumbnail_url: { type: string, format: uri }
+        in_stock: { type: boolean }
+        average_rating: { type: number, format: float }
+
+    ProductDetail:
+      type: object
+      properties:
+        id: { type: string }
+        category_id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer }
+        stock_quantity: { type: integer }
+        is_published: { type: boolean }
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImage"
+        average_rating: { type: number, format: float }
+        created_at: { type: string, format: date-time }
+
+    ProductInput:
+      type: object
+      required: [category_id, name, price]
+      properties:
+        category_id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer }
+        stock_quantity: { type: integer }
+        is_published: { type: boolean }
+        image_urls:
+          type: array
+          items: { type: string, format: uri }
+
+    Review:
+      type: object
+      properties:
+        id: { type: string }
+        user_name: { type: string }
+        rating: { type: integer }
+        comment: { type: string }
+        created_at: { type: string, format: date-time }
+
+    CartItem:
+      type: object
+      properties:
+        id: { type: string }
+        product_id: { type: string }
+        product_name: { type: string }
+        unit_price: { type: integer }
+        quantity: { type: integer }
+        subtotal: { type: integer }
+
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CartItem"
+        total_amount: { type: integer }
+
+    OrderItem:
+      type: object
+      properties:
+        product_id: { type: string }
+        product_name: { type: string }
+        unit_price: { type: integer }
+        quantity: { type: integer }
+
+    OrderSummary:
+      type: object
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [pending, paid, preparing, shipped, cancelled]
+        total_amount: { type: integer }
+        ordered_at: { type: string, format: date-time }
+
+    OrderDetail:
+      type: object
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [pending, paid, preparing, shipped, cancelled]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        address:
+          $ref: "#/components/schemas/Address"
+        total_amount: { type: integer }
+        ordered_at: { type: string, format: date-time }
+
+security:
+  - bearerAuth: []
