@@ -4,9 +4,13 @@ Django settings for config project.
 import os
 from pathlib import Path
 from datetime import timedelta
+from dotenv import load_dotenv
 
 # プロジェクトルートディレクトリ: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# .envファイルを読み込む(BASE_DIRの場所は環境に合わせて調整)
+load_dotenv(BASE_DIR / ".env")
 
 # Django秘密鍵
 # 本番環境では必ず環境変数から取得すること
@@ -92,6 +96,8 @@ DATABASES = {
     }
 }
 
+# カスタムユーザーモデル
+AUTH_USER_MODEL = "accounts.User"
 
 # パスワードポリシー（Password validation）
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
