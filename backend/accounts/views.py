@@ -1,14 +1,25 @@
 from django.contrib.auth import get_user_model
-from rest_framework import generics, permissions, viewsets
+from rest_framework import  mixins, generics, permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import Address
-from .serializers import AddressSerializer, RegisterSerializer, UserSerializer
+from .serializers import AdminUserSerializer,AddressSerializer, RegisterSerializer, UserSerializer
+from .permissions import IsAdminRole
 
 User = get_user_model()
 
+class AdminUserViewSet(
+    mixins.ListModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    """管理者向け会員一覧・アカウント停止/解除（管理者のみ）"""
+ 
+    queryset = User.objects.filter(role=User.Role.MEMBER).order_by("-created_at")
+    serializer_class = AdminUserSerializer
+    permission_classes = [IsAdminRole]
 
 class RegisterView(generics.CreateAPIView):
     """POST /api/v1/auth/register"""

@@ -5,7 +5,12 @@ from .models import Address
 
 User = get_user_model()
 
-
+class AdminUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "email", "first_name", "phone_number", "is_active", "created_at"]
+        read_only_fields = ["id", "email", "created_at"]
+ 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
