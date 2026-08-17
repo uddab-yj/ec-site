@@ -15,15 +15,15 @@ load_dotenv(BASE_DIR / ".env")
 # Django秘密鍵
 # 本番環境では必ず環境変数から取得すること
 SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY", "django-insecure-pksuw1afj_z9pww$&j)hvq3-7!@t2&25_y18v+bv2d9dajf@m$")
+    "SECRET_KEY", "django-insecure-pksuw1afj_z9pww$&j)hvq3-7!@t2&25_y18v+bv2d9dajf@m$")
 
 # デバッグモード
 # 本番環境では False に設定する
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+DEBUG = os.environ.get("DEBUG", "True") == "True"
 
 # アクセスを許可するホスト名
 # 例: example.com,www.example.com
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 
 # インストール済みアプリケーション
 INSTALLED_APPS = [
@@ -87,11 +87,11 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     'default': {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": os.environ.get("MYSQL_DATABASE", "ec_site"),
-        "USER": os.environ.get("MYSQL_USER", "ec_user"),
-        "PASSWORD": os.environ.get("MYSQL_PASSWORD", "ec_password"),
-        "HOST": os.environ.get("MYSQL_HOST", "127.0.0.1"),
-        "PORT": os.environ.get("MYSQL_PORT", "3306"),
+        "NAME": os.environ.get("DB_NAME", "ec_site"),
+        "USER": os.environ.get("DB_USER", "ec_user"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", "ec_password"),
+        "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+        "PORT": os.environ.get("DB_PORT", "3306"),
         "OPTIONS": {"charset": "utf8mb4"},
     }
 }
