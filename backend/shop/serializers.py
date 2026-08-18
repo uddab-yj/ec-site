@@ -95,6 +95,22 @@ class CartItemSerializer(serializers.ModelSerializer):
         ]
 
 
+class CartResponseSerializer(serializers.Serializer):
+    """カート一覧のレスポンス形（items配列 + 合計金額）をスキーマに反映するための
+    ドキュメント専用シリアライザ。実際のResponseの組み立てには使わない。"""
+    items = CartItemSerializer(many=True)
+    total_amount = serializers.IntegerField()
+
+
+class CartAddItemRequestSerializer(serializers.Serializer):
+    product_id = serializers.UUIDField()
+    quantity = serializers.IntegerField(default=1, min_value=1)
+
+
+class CartModifyItemRequestSerializer(serializers.Serializer):
+    quantity = serializers.IntegerField(min_value=1)
+
+
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem

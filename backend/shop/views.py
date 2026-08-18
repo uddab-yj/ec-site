@@ -9,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from accounts.models import Address
 from .models import (
@@ -22,7 +23,10 @@ from .models import (
     Review
 )
 from .serializers import (
+    CartAddItemRequestSerializer,
     CartItemSerializer,
+    CartModifyItemRequestSerializer,
+    CartResponseSerializer,
     CategorySerializer,
     OrderDetailSerializer,
     OrderSummarySerializer,
@@ -236,10 +240,16 @@ class ProductViewSet(
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema_view(
+    list=extend_schema(responses=CartResponseSerializer),
+)
 class CartViewSet(viewsets.ViewSet):
     """/api/v1/cart, /api/v1/cart/items"""
 
     permission_classes = [permissions.IsAuthenticated]
+    # ViewSet には get_serializer_class が無いため、drf-spectacular が
+    # 個別の @extend_schema を持たないアクションに出会った際のフォールバック用。
+    serializer_class = CartItemSerializer
 
     def list(self, request):
         items = CartItem.objects.filter(user=request.user)
@@ -247,6 +257,10 @@ class CartViewSet(viewsets.ViewSet):
         total = sum(item.subtotal for item in items)
         return Response({"items": serializer.data, "total_amount": total})
 
+    @extend_schema(
+        request=CartAddItemRequestSerializer,
+        responses=CartResponseSerializer,
+    )
     @action(detail=False, methods=["post"], url_path="items")
     def add_item(self, request):
         product_id = request.data.get("product_id")
@@ -285,6 +299,10 @@ class CartViewSet(viewsets.ViewSet):
 
         return self.list(request)
 
+    @extend_schema(
+        request=CartModifyItemRequestSerializer,
+        responses=CartResponseSerializer,
+    )
     @action(detail=True, methods=["patch", "delete"], url_path="items")
     def modify_item(self, request, pk=None):
         item = get_object_or_404(CartItem, id=pk, user=request.user)

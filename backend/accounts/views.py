@@ -1,14 +1,16 @@
 from django.contrib.auth import get_user_model
-from rest_framework import  mixins, generics, permissions, viewsets
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, generics, permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import Address
-from .serializers import AdminUserSerializer,AddressSerializer, RegisterSerializer, UserSerializer
+from .serializers import AdminUserSerializer, AddressSerializer, RegisterSerializer, UserSerializer
 from .permissions import IsAdminRole
 
 User = get_user_model()
+
 
 class AdminUserViewSet(
     mixins.ListModelMixin,
@@ -16,10 +18,12 @@ class AdminUserViewSet(
     viewsets.GenericViewSet,
 ):
     """管理者向け会員一覧・アカウント停止/解除（管理者のみ）"""
- 
-    queryset = User.objects.filter(role=User.Role.MEMBER).order_by("-created_at")
+
+    queryset = User.objects.filter(
+        role=User.Role.MEMBER).order_by("-created_at")
     serializer_class = AdminUserSerializer
     permission_classes = [IsAdminRole]
+
 
 class RegisterView(generics.CreateAPIView):
     """POST /api/v1/auth/register"""
@@ -39,12 +43,18 @@ class MeView(APIView):
     """GET/PATCH /api/v1/users/me"""
 
     permission_classes = [permissions.IsAuthenticated]
+    # このViewはAPIViewのためget_serializer_classを持たず、drf-spectacularが
+    # シリアライザを自動推測できない。各アクションに@extend_schemaで明示する。
+    serializer_class = UserSerializer
 
+    @extend_schema(responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
+    @extend_schema(request=UserSerializer, responses=UserSerializer)
     def patch(self, request):
-        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        serializer = UserSerializer(
+            request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
