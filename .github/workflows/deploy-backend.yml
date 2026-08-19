@@ -1,0 +1,121 @@
+name: Deploy Backend to ECR + ECS Express Mode
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # OIDCでAWSロールを引き受けるために必要
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend   # モノレポ構成のため、以降のrunステップは backend/ 内で実行される
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image to ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -t $ECR_REGISTRY/$ECR_REPOSITORY:latest .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+
+      - name: Force new ECS deployment
+        run: |
+          aws ecs update-service \
+            --cluster ${{ vars.ECS_CLUSTER }} \
+            --service ${{ vars.ECS_SERVICE }} \
+            --force-new-deployment
+
+      - name: Wait for service to stabilize
+        run: |
+          aws ecs wait services-stable \
+            --cluster ${{ vars.ECS_CLUSTER }} \
+            --services ${{ vars.ECS_SERVICE }}
+
+# ------------------------------------------------------------------
+# 事前準備（このワークフローを動かす前に一度だけ必要な設定）
+# ------------------------------------------------------------------
+#
+# 1. フロントエンド用のOIDCロール（AWS_DEPLOY_ROLE_ARN）を既にお使いの場合、
+#    そのロールに以下の権限を追加してください（新しいロールを別途作っても構いません）。
+#
+#    IAMポリシー（ロールにアタッチする）:
+#    {
+#      "Version": "2012-10-17",
+#      "Statement": [
+#        {
+#          "Sid": "ECRAuth",
+#          "Effect": "Allow",
+#          "Action": "ecr:GetAuthorizationToken",
+#          "Resource": "*"
+#        },
+#        {
+#          "Sid": "ECRPush",
+#          "Effect": "Allow",
+#          "Action": [
+#            "ecr:BatchCheckLayerAvailability",
+#            "ecr:GetDownloadUrlForLayer",
+#            "ecr:BatchGetImage",
+#            "ecr:PutImage",
+#            "ecr:InitiateLayerUpload",
+#            "ecr:UploadLayerPart",
+#            "ecr:CompleteLayerUpload"
+#          ],
+#          "Resource": "arn:aws:ecr:ap-northeast-1:<アカウントID>:repository/thangka-art-backend"
+#        },
+#        {
+#          "Sid": "ECSDeploy",
+#          "Effect": "Allow",
+#          "Action": [
+#            "ecs:UpdateService",
+#            "ecs:DescribeServices"
+#          ],
+#          "Resource": "*"
+#        }
+#      ]
+#    }
+#
+# 2. GitHubリポジトリの Settings > Secrets and variables > Actions に登録:
+#    Secrets（フロント用と共通でよい）:
+#      AWS_DEPLOY_ROLE_ARN       … 上記ロールのARN
+#    Variables（新規追加）:
+#      ECR_REPOSITORY … thangka-art-backend
+#      ECS_CLUSTER     … thangka-art-cluster
+#      ECS_SERVICE     … thangka-art-backend-aede（現在のExpress Modeサービス名。
+#                          サービスを作り直した場合は都度更新してください）
+#      AWS_REGION       … ap-northeast-1（フロント用と共通でよい）
+#
+# 3. このファイルはリポジトリのルート直下 .github/workflows/deploy-backend.yml
+#    に配置してください（backend/.github/workflows/ ではありません）。
+#
+# ------------------------------------------------------------------
+# 注意: ECS Express Modeはサービスを作り直すたびにサービス名やターゲットグループが
+# 変わることがあります（今回の一連のトラブルシューティングでも実際に発生しました）。
+# サービスを作り直した場合は、必ず Variables の ECS_SERVICE を更新し、
+# ALBのリスナールールが指すターゲットグループも合わせて確認してください。
+# ------------------------------------------------------------------
