@@ -1,0 +1,69 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+@theme {
+  --font-display: "Cormorant Garamond", serif;
+  --font-body: "IBM Plex Sans JP", "Hiragino Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* 経年した綿布・絹表装を思わせる落ち着いた下地に、
+     タンカの縁取りに使われる臙脂と金箔の色を差し色として用いる */
+  --color-paper: #F4ECDA;
+  --color-paper-dim: #E8DBB9;
+  --color-ink: #241A12;
+  --color-ink-soft: #6B5A44;
+  --color-line: #D9C7A0;
+  --color-forest: #7A2331;
+  --color-forest-dark: #56141F;
+  --color-gold: #C9A227;
+  --color-gold-soft: #EAD9A0;
+  --color-rust: #B33A2E;
+  --color-cream: #FBF6E9;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background-color: var(--color-gold-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--color-line);
+  border-radius: 4px;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fade-in 0.25s ease-out;
+}
