@@ -32,32 +32,32 @@ ec-site/
 ### バックエンド
 
 ```bash
-cd backend
+mkdir backend && cd backend
 python3 -m venv venv
 source venv/bin/activate      # Windowsは venv\Scripts\activate
-pip install -r requirements.txt
+
+pip install django djangorestframework djangorestframework-simplejwt \
+  drf-spectacular django-cors-headers python-dotenv mysqlclient gunicorn \
+  django-storages boto3
+
+django-admin startproject config .
+python manage.py startapp accounts
+python manage.py startapp shop
 
 cp .env.example .env          # 内容を編集（DB接続情報等）
 python manage.py migrate
 python manage.py runserver
 ```
 
-`http://localhost:8000/api/docs/` でSwagger UIが確認できます。
-
-管理者アカウントの作成(このプロジェクトの管理者判定は`role`フィールドで行うため、
-`createsuperuser`だけでは不十分です):
-
+#### requirements.txt の作成
 ```bash
-python manage.py shell -c "
-from accounts.models import User
-u = User.objects.create_user(username='admin@example.com', email='admin@example.com',
-    password='(安全なパスワード)', role=User.Role.ADMIN, is_staff=True, is_superuser=True)
-"
+pip freeze > requirements.txt  
 ```
 
 ### フロントエンド
 
 ```bash
+npm create vite@latest frontend -- --template react-ts
 cd frontend
 npm install
 cp .env.example .env.development   # VITE_API_BASE_URL を http://localhost:8000/api/v1 に設定
